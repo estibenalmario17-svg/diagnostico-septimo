@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diagnóstico Ciencias Naturales - Pro</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{font-family:Arial;margin:20px;background:#eef2f7}
+h1{text-align:center}
+.section{background:white;padding:20px;margin-bottom:20px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.1)}
+.question{margin-bottom:10px}
+button{padding:10px 20px;margin:5px;border:none;border-radius:6px;background:#2e86de;color:white;cursor:pointer}
+button:hover{background:#1b4f72}
+.hidden{display:none}
+textarea{width:100%}
+</style>
+</head>
+<body>
+
+<h1>Diagnóstico Ciencias Naturales - Grado Séptimo</h1>
+
+<div id="quizSection">
+
+<div class="section">
+<h2>Datos del Estudiante</h2>
+<input type="text" id="nombre" placeholder="Nombre completo" required style="width:100%;padding:8px;">
+</div>
+
+<form id="quizForm"></form>
+
+<div style="text-align:center;">
+<button onclick="calcular()">Finalizar Diagnóstico</button>
+<button onclick="mostrarPanel()">Panel Docente</button>
+</div>
+
+<div id="resultado"></div>
+</div>
+
+<div id="panelDocente" class="hidden">
+<h2>📊 Panel Docente</h2>
+<canvas id="grafico"></canvas>
+<br>
+<button onclick="descargarCSV()">Descargar Resultados CSV</button>
+<button onclick="volver()">Volver al Diagnóstico</button>
+</div>
+
+<script>
+const preguntas = [
+["b1","Unidad básica de la vida","Célula"],
+["b2","Función del núcleo","Controlar funciones celulares"],
+["b3","Productores","Plantas"],
+["b4","Organelo energía","Mitocondria"],
+["b5","Sistema transporte","Circulatorio"],
+["q1","Materia","Masa y ocupa espacio"],
+["q2","Mezcla homogénea","Agua con sal"],
+["q3","Cambio físico","Derretir hielo"],
+["q4","Átomo","Protones, neutrones y electrones"],
+["q5","Evaporación","Líquido a gas"],
+["f1","Movimiento","Cambio de posición"],
+["f2","Fuerza","Cambiar movimiento"],
+["f3","Energía luminosa","Bombillo encendido"],
+["f4","Calor","Energía que se transfiere"],
+["f5","Rapidez","Qué tan rápido se mueve"]
+];
+
+const opciones = {
+"Célula":["Célula","Átomo","Órgano"],
+"Controlar funciones celulares":["Controlar funciones celulares","Producir energía","Transportar sustancias"],
+"Plantas":["Plantas","Carnívoros","Hongos"],
+"Mitocondria":["Mitocondria","Núcleo","Vacuola"],
+"Circulatorio":["Circulatorio","Digestivo","Excretor"],
+"Masa y ocupa espacio":["Masa y ocupa espacio","Vida","Energía"],
+"Agua con sal":["Agua con sal","Agua y aceite","Arena y agua"],
+"Derretir hielo":["Derretir hielo","Oxidación","Combustión"],
+"Protones, neutrones y electrones":["Protones, neutrones y electrones","Células","Tejidos"],
+"Líquido a gas":["Líquido a gas","Gas a sólido","Sólido a líquido"],
+"Cambio de posición":["Cambio de posición","Tener masa","Tener energía"],
+"Cambiar movimiento":["Cambiar movimiento","Crear materia","Desaparecer objetos"],
+"Bombillo encendido":["Bombillo encendido","Piedra","Cuaderno"],
+"Energía que se transfiere":["Energía que se transfiere","Igual a temperatura","Una fuerza"],
+"Qué tan rápido se mueve":["Qué tan rápido se mueve","Peso","Masa"]
+};
+
+const form = document.getElementById("quizForm");
+
+preguntas.forEach(p=>{
+let div=document.createElement("div");
+div.className="section";
+div.innerHTML=`<h3>${p[1]}</h3>`;
+opciones[p[2]].forEach(opt=>{
+div.innerHTML+=`<div class="question">
+<input type="radio" name="${p[0]}" value="${opt===p[2]?1:0}"> ${opt}
+</div>`;
+});
+form.appendChild(div);
+});
+
+function calcular(){
+let nombre=document.getElementById("nombre").value;
+if(nombre===""){alert("Ingrese nombre");return;}
+let total=0;
+preguntas.forEach(p=>{
+let r=document.querySelector(`input[name=${p[0]}]:checked`);
+if(!r){alert("Responda todas las preguntas");throw "faltan";}
+total+=parseInt(r.value);
+});
+let nivel= total>=12?"Alto": total>=8?"Medio":"Bajo";
+
+let estudiante={nombre,total,nivel};
+let datos=JSON.parse(localStorage.getItem("resultados"))||[];
+datos.push(estudiante);
+localStorage.setItem("resultados",JSON.stringify(datos));
+
+document.getElementById("resultado").innerHTML=
+`<h3>Resultado: ${total}/15 - Nivel ${nivel}</h3>`;
+}
+
+function mostrarPanel(){
+document.getElementById("quizSection").classList.add("hidden");
+document.getElementById("panelDocente").classList.remove("hidden");
+generarGrafico();
+}
+
+function volver(){
+document.getElementById("panelDocente").classList.add("hidden");
+document.getElementById("quizSection").classList.remove("hidden");
+}
+
+function generarGrafico(){
+let datos=JSON.parse(localStorage.getItem("resultados"))||[];
+let altos=datos.filter(d=>d.nivel==="Alto").length;
+let medios=datos.filter(d=>d.nivel==="Medio").length;
+let bajos=datos.filter(d=>d.nivel==="Bajo").length;
+
+new Chart(document.getElementById("grafico"),{
+type:"bar",
+data:{
+labels:["Alto","Medio","Bajo"],
+datasets:[{
+label:"Cantidad de estudiantes",
+data:[altos,medios,bajos]
+}]
+}
+});
+}
+
+function descargarCSV(){
+let datos=JSON.parse(localStorage.getItem("resultados"))||[];
+let csv="Nombre,Total,Nivel\n";
+datos.forEach(d=>{csv+=`${d.nombre},${d.total},${d.nivel}\n`});
+let blob=new Blob([csv],{type:"text/csv"});
+let link=document.createElement("a");
+link.href=URL.createObjectURL(blob);
+link.download="resultados_generales.csv";
+link.click();
+}
+</script>
+
+</body>
+</html>
